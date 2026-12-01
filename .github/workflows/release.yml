@@ -31,8 +31,12 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           submodules: recursive
-      - uses: elastio/actions/rust-toolchain@v1
+      # The repo is public and can not use the private elastio/actions.
+      - id: toolchain
+        run: echo "version=$(cat rust-toolchain)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
+          toolchain: ${{ steps.toolchain.outputs.version }}
           components: rustfmt, clippy
       - run: git config --global credential.helper store && echo https://token:${{ secrets.PRIVATE_REGISTRY_TOKEN }}@dl.cloudsmith.io > $HOME/.git-credentials
 
@@ -73,7 +77,12 @@ jobs:
           submodules: recursive
           token: ${{ steps.app.outputs.token }}
 
-      - uses: elastio/actions/rust-toolchain@v1
+      # The repo is public and can not use the private elastio/actions.
+      - id: toolchain
+        run: echo "version=$(cat rust-toolchain)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: ${{ steps.toolchain.outputs.version }}
 
       # Install cloudsmith CLI via pip
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -89,9 +98,10 @@ jobs:
       - run: git config --global credential.helper store && echo https://token:${{ secrets.PRIVATE_REGISTRY_TOKEN }}@dl.cloudsmith.io > $HOME/.git-credentials
 
       - name: Install xelastio
-        uses: elastio/actions/install@v1
-        with:
-          tool: xelastio
+        run: |
+          curl --location --silent --fail --show-error --retry 5 \
+            https://dl.cloudsmith.io/public/elastio/public/raw/versions/latest/cargo-xelastio_x86_64-unknown-linux-musl.tar.xz \
+            | tar --extract --xz --directory "$HOME/.cargo/bin"
 
       # Perform the actual release operations
       - run: cargo xelastio publish release ${{ github.event.inputs.bumpLevel }}
